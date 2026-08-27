@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getWhoToFollowGroups } from "@/lib/notion";
 import { EntryCard } from "@/components/EntryCard";
 
@@ -29,8 +30,14 @@ export default async function WhoToFollowPage() {
             <span className="font-semibold text-zinc-950 dark:text-zinc-50">
               thank you for everything you do.
             </span>{" "}
-            Let me know if there&apos;s anything I can do with Active Vegan to
-            make your work more impactful.
+            <Link
+              href="/contact"
+              className="font-medium text-emerald-700 underline hover:no-underline dark:text-emerald-500"
+            >
+              Let me know
+            </Link>{" "}
+            if there&apos;s anything I can do with Active Vegan to make your
+            work more impactful.
           </p>
         </div>
 
