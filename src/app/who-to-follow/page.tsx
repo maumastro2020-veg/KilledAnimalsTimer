@@ -14,12 +14,23 @@ export default async function WhoToFollowPage() {
   return (
     <div className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 font-sans dark:bg-black">
       <main className="flex w-full max-w-2xl flex-col gap-10">
-        <div className="flex flex-col gap-2 text-center">
+        <div className="flex flex-col gap-3 text-center">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Who to Follow
           </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            A personally curated list of activists, educators, and creators worth your feed.
+          <p className="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+            This is just my personally curated list of activists, educators,
+            and creators I&apos;ve followed across different platforms. You
+            don&apos;t need to follow them too, but they changed my life, and
+            I&apos;m certain they could change yours.
+          </p>
+          <p className="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+            And if you ended up here and you see yourself on this list —{" "}
+            <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+              thank you for everything you do.
+            </span>{" "}
+            Let me know if there&apos;s anything I can do with Active Vegan to
+            make your work more impactful.
           </p>
         </div>
 
