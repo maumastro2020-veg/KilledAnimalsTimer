@@ -425,7 +425,7 @@ export default function Timer() {
             <button
               type="button"
               onClick={handleReset}
-              className="w-full rounded-full border border-zinc-300 px-6 py-3 text-center text-base font-medium text-zinc-950 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-50 dark:hover:bg-zinc-900"
+              className="w-full rounded-full bg-zinc-950 px-6 py-3 text-center text-base font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               New conversation
             </button>
