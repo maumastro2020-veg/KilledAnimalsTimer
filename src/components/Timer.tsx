@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { computeSpeciesBreakdown, computeTotalAnimalsKilled } from "@/lib/deathRates";
 import { COMPARISON_EVENTS, computeComparisonMultiple } from "@/lib/comparisonEvents";
@@ -66,32 +66,34 @@ function useTimerState(): TimerState {
 
 // Elapsed time is always Date.now() - startedAt, recomputed on every tick/visibility
 // change, never an incrementing counter — so it stays correct across screen lock.
-function subscribeToClock(callback: () => void) {
-  const id = window.setInterval(callback, 1000);
-  const onVisibilityChange = () => {
-    if (document.visibilityState === "visible") callback();
-  };
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  return () => {
-    window.clearInterval(id);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-  };
-}
-
-function subscribeNever() {
-  return () => {};
-}
-
-// getSnapshot must return a stable value when there's no active subscription —
-// Date.now() on every call (even while inactive) tears on any unrelated re-render
-// (e.g. toggling the comparison panel while stopped), which useSyncExternalStore
-// reports as "Maximum update depth exceeded".
+//
+// This is plain state-in-an-effect, not useSyncExternalStore: Date.now() can
+// legitimately return a different value on two calls microseconds apart, which
+// breaks useSyncExternalStore's requirement that getSnapshot() be idempotent
+// absent an actual store change. On a slower device, that gap between React's
+// render-time read and its post-commit re-check is enough to hit it, and React
+// interprets the mismatch as a runaway update loop — crashing with "Maximum
+// update depth exceeded" (this was hit on real hardware, never in dev testing,
+// which runs fast enough that the two reads almost always land in the same ms).
 function useClock(active: boolean): number {
-  return useSyncExternalStore(
-    active ? subscribeToClock : subscribeNever,
-    active ? () => Date.now() : () => 0,
-    () => 0,
-  );
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [active]);
+
+  return now;
 }
 
 // Hero digits are always 1-3 characters (each unit tier tops out just under
