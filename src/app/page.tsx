@@ -6,7 +6,7 @@ import timerSectionDark from "../../image_bank/timer-section-dark.jpg";
 import timerSectionLight from "../../image_bank/timer-section-light.jpg";
 
 const IMAGE_FADE_MASK =
-  "radial-gradient(ellipse 78% 82% at center, black 58%, transparent 100%)";
+  "radial-gradient(ellipse 92% 92% at center, black 75%, transparent 100%)";
 
 export default function Home() {
   return (
@@ -73,6 +73,44 @@ export default function Home() {
                 priority
               />
             </div>
+          </div>
+        </section>
+
+        <section className="flex w-full justify-center px-6 pb-20">
+          <div className="grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-3">
+            <Link
+              href="/faq"
+              className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white px-5 py-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+            >
+              <span className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                FAQ
+              </span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                Straight answers to common questions.
+              </span>
+            </Link>
+            <Link
+              href="/fuq"
+              className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white px-5 py-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+            >
+              <span className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                FUQ
+              </span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                Uncomfortable questions worth asking.
+              </span>
+            </Link>
+            <Link
+              href="/resources"
+              className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white px-5 py-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+            >
+              <span className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Resources
+              </span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                Documentaries, books, and more.
+              </span>
+            </Link>
           </div>
         </section>
       </main>
