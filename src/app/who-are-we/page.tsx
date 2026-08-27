@@ -47,6 +47,14 @@ export default function WhoAreWePage() {
             they just haven&apos;t realized it yet.&rdquo;
           </blockquote>
         </div>
+
+        <Link
+          href="/who-to-follow"
+          className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-500"
+        >
+          Who to follow — these are some of the activists, influencers, and
+          thinkers that helped me make the change.
+        </Link>
       </main>
     </div>
   );
