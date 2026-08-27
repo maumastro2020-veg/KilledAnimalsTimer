@@ -37,7 +37,7 @@ export default function Home() {
           <div className="flex w-full max-w-2xl flex-col items-center gap-5 text-center md:max-w-4xl md:flex-row md:items-center md:gap-12 md:text-left">
             <div className="flex flex-col items-center gap-5 text-center md:w-[46%] md:shrink-0 md:items-start md:text-left">
               <h2 className="max-w-[11ch] text-4xl font-extrabold tracking-tight text-balance text-zinc-950 md:text-5xl dark:text-zinc-50">
-                Make your active time count
+                Make your conversations count
               </h2>
               <p className="max-w-md text-base leading-relaxed text-zinc-600 md:max-w-none dark:text-zinc-400">
                 Turn your outreach time into a number that matters. Start the
