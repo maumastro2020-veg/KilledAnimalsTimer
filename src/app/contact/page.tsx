@@ -29,8 +29,29 @@ export default function ContactPage() {
           </p>
           <p>
             Want to support us financially? We prefer contributions in
-            Bitcoin/Lightning, but we&apos;re grateful for any form of
-            support.
+            Bitcoin/Lightning via{" "}
+            <a
+              href="https://getalby.com/p/levitatingfire609825"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-emerald-700 underline hover:no-underline dark:text-emerald-500"
+            >
+              Alby
+            </a>{" "}
+            <span className="text-zinc-500 dark:text-zinc-500">
+              (levitatingfire609825@getalby.com)
+            </span>
+            , or via{" "}
+            <a
+              href="lightning:mmastropiero@blitzwalletapp.com"
+              className="font-medium text-emerald-700 underline hover:no-underline dark:text-emerald-500"
+            >
+              Blitz
+            </a>{" "}
+            <span className="text-zinc-500 dark:text-zinc-500">
+              (mmastropiero@blitzwalletapp.com)
+            </span>
+            , but we&apos;re grateful for any form of support.
           </p>
           <p>
             And of course — use the app! If you share your outreach

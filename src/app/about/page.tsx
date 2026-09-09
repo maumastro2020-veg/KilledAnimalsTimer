@@ -52,8 +52,29 @@ export default function AboutPage() {
             We&apos;re just getting started, and there&apos;s a lot more to
             build. If you want to help this project grow — through code,
             ideas, outreach, or a donation — we&apos;d love to hear from
-            you. We prefer contributions in Bitcoin/Lightning, but
-            we&apos;re grateful for support in any form.
+            you. We prefer contributions in Bitcoin/Lightning via{" "}
+            <a
+              href="https://getalby.com/p/levitatingfire609825"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-emerald-700 underline hover:no-underline dark:text-emerald-500"
+            >
+              Alby
+            </a>{" "}
+            <span className="text-zinc-500 dark:text-zinc-500">
+              (levitatingfire609825@getalby.com)
+            </span>
+            , or via{" "}
+            <a
+              href="lightning:mmastropiero@blitzwalletapp.com"
+              className="font-medium text-emerald-700 underline hover:no-underline dark:text-emerald-500"
+            >
+              Blitz
+            </a>{" "}
+            <span className="text-zinc-500 dark:text-zinc-500">
+              (mmastropiero@blitzwalletapp.com)
+            </span>
+            , but we&apos;re grateful for support in any form.
           </p>
         </div>
 
