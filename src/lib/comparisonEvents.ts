@@ -21,7 +21,7 @@ export const COMPARISON_EVENTS: ComparisonEvent[] = [
     label: "World War II",
     deathToll: 75_000_000,
     yearRange: "1939-1945",
-    source: "Midpoint of the 70-85 million historians' consensus range (military + civilian)",
+    source: "Conservative figure within the 70-85 million range cited by historians (military + civilian)",
     sourceUrl: "https://en.wikipedia.org/wiki/World_War_II_casualties",
   },
   {

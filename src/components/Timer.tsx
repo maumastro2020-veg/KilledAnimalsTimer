@@ -96,15 +96,42 @@ function useClock(active: boolean): number {
   return now;
 }
 
-// Hero digits are always 1-3 characters (each unit tier tops out just under
-// 1000), so sizing keys off digit count rather than measuring rendered width.
-// The vw coefficients are tuned against the max-w-sm (384px) content column,
-// not the full viewport, so the digits stay dominant on mobile without
-// overrunning the column once the viewport grows past it.
+// Matches Tailwind's `lg` breakpoint. Layout is all CSS; this only drives the
+// one-menu-at-a-time behavior of the results screen on desktop.
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+function subscribeToDesktop(callback: () => void) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeToDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false,
+  );
+}
+
+// The hero is usually 1-3 characters ("8", "88", "106", "1.2"), and 4 or more
+// only past 10 billion ("10.2"), so sizing keys off character count rather
+// than measuring rendered width. The vw coefficients are tuned against the
+// max-w-sm (384px) content column, not the full viewport, so the digits stay
+// dominant on mobile without overrunning the column once the viewport grows.
 function heroDigitsFontSize(digitCount: number): string {
   if (digitCount <= 1) return "clamp(80px, 50vw, 220px)";
   if (digitCount === 2) return "clamp(72px, 46vw, 200px)";
-  return "clamp(56px, 32vw, 136px)";
+  if (digitCount === 3) return "clamp(56px, 32vw, 136px)";
+  return "clamp(44px, 25vw, 106px)";
+}
+
+// From `lg` up the hero fills the left column instead, capped by viewport
+// height so the whole result fits on one screen.
+function heroDesktopFontSize(digitCount: number): string {
+  if (digitCount <= 2) return "clamp(140px, min(29vw, 48vh), 560px)";
+  if (digitCount === 3) return "clamp(110px, min(21vw, 48vh), 440px)";
+  return "clamp(90px, min(16vw, 48vh), 340px)";
 }
 
 function heroUnitFontSize(digitCount: number): string {
@@ -112,6 +139,12 @@ function heroUnitFontSize(digitCount: number): string {
   if (digitCount === 2) return "clamp(20px, 12vw, 54px)";
   return "clamp(16px, 9vw, 38px)";
 }
+
+const SECTION_HEADING =
+  "border-b-[1.5px] border-zinc-950 pb-2 text-xs font-bold uppercase tracking-wide text-zinc-950 dark:border-zinc-50 dark:text-zinc-50";
+
+// The share strip at the bottom uses plain titles on desktop, no rule.
+const SHARE_HEADING = `${SECTION_HEADING} lg:border-b-0 lg:pb-0 lg:text-xl lg:leading-[26px] lg:normal-case lg:tracking-normal`;
 
 const ROUNDED_DISPLAY_FONT = "ui-rounded, 'SF Pro Rounded', 'Segoe UI', -apple-system, sans-serif";
 
@@ -133,9 +166,16 @@ export default function Timer() {
     saveState({ ...state, status: "stopped", stoppedAt: Date.now() });
   }, [state]);
 
-  const handleReset = useCallback(() => {
-    saveState(IDLE_STATE);
-  }, []);
+  const isDesktop = useIsDesktop();
+  // Ordered by when each was opened. Mobile can show several at once; desktop
+  // only ever shows the latest.
+  const [openSections, setOpenSections] = useState<string[]>([]);
+  const isSectionOpen = (id: string) =>
+    isDesktop ? openSections.at(-1) === id : openSections.includes(id);
+  const toggleSection = (id: string) => {
+    const others = isDesktop ? [] : openSections.filter((s) => s !== id);
+    setOpenSections(isSectionOpen(id) ? others : [...others, id]);
+  };
 
   const elapsedMs =
     state.status === "running" && state.startedAt !== null
@@ -147,6 +187,14 @@ export default function Timer() {
   const [emailInput, setEmailInput] = useState("");
   const [emailStatus, setEmailStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [emailError, setEmailError] = useState<string | null>(null);
+
+  const handleReset = useCallback(() => {
+    saveState(IDLE_STATE);
+    setOpenSections([]);
+    setEmailInput("");
+    setEmailStatus("idle");
+    setEmailError(null);
+  }, []);
 
   const handleEmailSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -212,9 +260,19 @@ export default function Timer() {
       : []),
   ];
 
+  const isStopped = state.status === "stopped";
+
   return (
-    <div className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-10 font-sans dark:bg-black">
-      <main className="flex w-full max-w-sm flex-1 flex-col">
+    <div
+      className={`flex flex-1 flex-col items-center bg-zinc-50 px-6 py-10 font-sans dark:bg-black ${
+        isStopped ? "lg:p-0" : ""
+      }`}
+    >
+      <main
+        className={`flex w-full max-w-sm flex-1 flex-col ${
+          isStopped ? "lg:max-w-[1680px] lg:px-[clamp(20px,3.4vw,48px)] lg:pt-8" : ""
+        }`}
+      >
         {state.status !== "stopped" && (
           <div className="w-full text-left">
             <h1 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
@@ -259,178 +317,230 @@ export default function Timer() {
           </div>
         )}
 
-        {state.status === "stopped" && (
-          <div className="flex w-full flex-col items-start gap-8 text-left">
-            <div className="flex flex-col items-start">
-              <span className="text-lg font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
-                {formatElapsed(elapsedMs)}
-              </span>
-              <span className="text-sm text-zinc-500 dark:text-zinc-400">Time elapsed</span>
+        {isStopped && (
+          <div className="flex w-full flex-col items-start gap-8 text-left lg:flex-1 lg:items-stretch lg:gap-0">
+            <div className="flex w-full flex-col gap-8 lg:grid lg:flex-1 lg:grid-cols-[1.2fr_1fr] lg:gap-x-[clamp(40px,5vw,80px)] lg:pb-7">
+              <section
+                aria-label="Result"
+                className="flex min-w-0 flex-col items-start gap-8 lg:justify-between lg:gap-7"
+              >
+                <div className="flex flex-col items-start lg:gap-1">
+                  <span className="text-lg font-bold tabular-nums text-zinc-950 lg:text-[28px] lg:leading-[1.15] dark:text-zinc-50">
+                    {formatElapsed(elapsedMs)}
+                  </span>
+                  <span className="text-sm text-zinc-500 lg:text-base dark:text-zinc-400">
+                    Time elapsed
+                  </span>
+                </div>
+
+                {/* On desktop this wrapper dissolves, so the hero and the exact
+                    figure become separate items spread down the column. */}
+                <div className="flex w-full flex-col items-start lg:contents">
+                  <h1
+                    className="flex items-start font-[family-name:var(--hero-font)] font-extrabold leading-[0.82] text-zinc-950 tabular-nums lg:-ml-[0.03em] lg:font-sans lg:text-[length:var(--hero-desktop)] lg:font-bold lg:leading-[0.8] lg:proportional-nums dark:text-zinc-50"
+                    style={
+                      {
+                        "--hero-font": ROUNDED_DISPLAY_FONT,
+                        "--hero-digits": heroDigitsFontSize(heroDigitCount),
+                        "--hero-unit": heroUnitFontSize(heroDigitCount),
+                        "--hero-desktop": heroDesktopFontSize(heroDigitCount),
+                      } as React.CSSProperties
+                    }
+                  >
+                    <span className="text-[length:var(--hero-digits)] tracking-tight lg:text-[length:inherit] lg:tracking-[-0.015em]">
+                      {heroAbbrev.digits}
+                    </span>
+                    {heroAbbrev.unit && (
+                      <span className="mt-2 ml-0.5 text-[length:var(--hero-unit)] leading-normal lg:mt-0 lg:ml-[0.18em] lg:text-[0.29em] lg:leading-[0.9]">
+                        {heroAbbrev.unit}
+                      </span>
+                    )}
+                  </h1>
+
+                  <div className="mt-4 flex flex-col items-start lg:mt-0 lg:gap-1.5">
+                    <span className="text-lg font-bold tabular-nums text-zinc-950 lg:text-[32px] lg:leading-[1.15] dark:text-zinc-50">
+                      ≈{formatCount(totalAnimals)}
+                    </span>
+                    <span className="text-sm text-zinc-500 lg:text-lg lg:leading-normal dark:text-zinc-400">
+                      Animals killed worldwide, same duration
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <div className="flex min-w-0 flex-col gap-8 lg:gap-7">
+                <section className="flex w-full flex-col">
+                  <h2 className={`${SECTION_HEADING} lg:text-[13px]`}>Summary</h2>
+                  <div className="mt-4 grid w-full grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3 lg:gap-x-5">
+                    {summaryItems.map((item) => (
+                      <div key={item.label}>
+                        <p
+                          className={`text-xl font-bold tabular-nums text-zinc-950 lg:leading-[1.2] lg:tracking-[-0.02em] dark:text-zinc-50 ${
+                            totalAnimals >= 1e9
+                              ? "lg:text-[clamp(17px,1.6vw,26px)]"
+                              : "lg:text-[clamp(20px,1.95vw,32px)]"
+                          }`}
+                        >
+                          {item.value}
+                        </p>
+                        <p className="mt-1 text-xs leading-snug text-zinc-500 lg:text-[13px] dark:text-zinc-400">
+                          {item.label}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* The reserved height fits either menu open, so toggling one
+                    never moves the rest of the page on desktop. Below xl the text
+                    wraps onto more lines and needs a little extra. */}
+                <section className="flex w-full flex-col lg:min-h-[392px] xl:min-h-[366px]">
+                  <h2 className={`${SECTION_HEADING} lg:text-[13px]`}>More information</h2>
+
+                  <div className="flex w-full flex-col [&>section:first-child]:border-t-0">
+                    <CollapsibleSection
+                      title="Killed animals"
+                      open={isSectionOpen("animals")}
+                      onToggle={() => toggleSection("animals")}
+                    >
+                      <ul className="flex w-full flex-col lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-6 lg:gap-x-5 xl:gap-x-8">
+                        {breakdown.map(({ species, count }) => (
+                          <li
+                            key={species.id}
+                            className="flex items-center justify-between border-b border-zinc-200 py-2 text-sm lg:pt-1 lg:pb-[5px] lg:text-[13px] lg:leading-5 lg:whitespace-nowrap xl:text-sm dark:border-zinc-800"
+                          >
+                            <span className="text-zinc-700 dark:text-zinc-300">{species.label}</span>
+                            <span className="font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                              {formatCount(count)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <p className="mt-3 text-xs leading-relaxed text-zinc-400 lg:mt-2.5 lg:leading-4 lg:text-zinc-500 dark:text-zinc-600 lg:dark:text-zinc-400">
+                        Estimated from global annual slaughter figures (FAOSTAT and
+                        fishcount.org.uk), spread evenly across this conversation&apos;s
+                        duration, not deaths caused by the conversation itself.
+                      </p>
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title="The scale of numbers"
+                      open={isSectionOpen("scale")}
+                      onToggle={() => toggleSection("scale")}
+                    >
+                      <div className="flex w-full flex-col gap-3 lg:gap-3.5">
+                        <p className="text-xs text-zinc-500 italic lg:text-[13px] lg:leading-[18px] dark:text-zinc-400">
+                          For scale, not a comparison of suffering. These are among
+                          history&apos;s deadliest events.
+                        </p>
+                        <ul className="flex w-full flex-col lg:grid lg:grid-cols-3 lg:gap-x-5">
+                          {COMPARISON_EVENTS.map((event) => (
+                            <li
+                              key={event.id}
+                              className="border-b border-zinc-200 py-2.5 text-sm lg:border-b-0 lg:py-0 dark:border-zinc-800"
+                            >
+                              <span className="font-bold tabular-nums text-zinc-950 lg:block lg:text-[22px] lg:leading-[26px] dark:text-zinc-50">
+                                {formatMultiple(computeComparisonMultiple(totalAnimals, event))}×
+                              </span>{" "}
+                              <span className="text-zinc-700 lg:mt-0.5 lg:block lg:text-[13px] lg:leading-[18px] dark:text-zinc-300">
+                                the death toll of {event.label} ({event.yearRange})
+                              </span>
+                              <div className="mt-0.5 text-xs text-zinc-400 lg:mt-1.5 lg:text-zinc-500 dark:text-zinc-600 lg:dark:text-zinc-400">
+                                {event.source}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </CollapsibleSection>
+                  </div>
+                </section>
+              </div>
             </div>
 
-            <div className="flex w-full flex-col items-start">
-              <div className="flex items-start" style={{ fontFamily: ROUNDED_DISPLAY_FONT }}>
-                <span
-                  className="font-extrabold leading-[0.82] tracking-tight text-zinc-950 tabular-nums dark:text-zinc-50"
-                  style={{ fontSize: heroDigitsFontSize(heroDigitCount) }}
-                >
-                  {heroAbbrev.digits}
-                </span>
-                {heroAbbrev.unit && (
-                  <span
-                    className="mt-2 ml-0.5 font-extrabold text-zinc-950 dark:text-zinc-50"
-                    style={{ fontSize: heroUnitFontSize(heroDigitCount) }}
-                  >
-                    {heroAbbrev.unit}
-                  </span>
+            <section
+              aria-label="Share"
+              className="flex w-full flex-col gap-8 lg:grid lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-x-[clamp(40px,5vw,80px)] lg:border-t-[1.5px] lg:border-zinc-950 lg:py-[22px] lg:dark:border-zinc-50"
+            >
+              <div className="flex w-full min-w-0 flex-col">
+                <h2 className={SHARE_HEADING}>Send them this</h2>
+                {emailStatus === "sent" ? (
+                  <p className="mt-3 text-sm text-zinc-600 lg:mt-1 lg:text-[15px] dark:text-zinc-400">
+                    Sent — check your inbox for the full breakdown and where to learn more.
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-3 text-xs leading-relaxed text-zinc-500 lg:mt-1 lg:text-[15px] lg:leading-[21px] dark:text-zinc-400">
+                      Get their email and we&apos;ll send the full breakdown, plus where to
+                      learn more.
+                    </p>
+                    <form
+                      onSubmit={handleEmailSubmit}
+                      className="mt-3 flex w-full gap-2 lg:mt-3.5 lg:max-w-[520px]"
+                    >
+                      <input
+                        type="email"
+                        required
+                        aria-label="Their email"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                        placeholder="their@email.com"
+                        disabled={emailStatus === "sending"}
+                        className="w-full min-w-0 rounded-full border border-zinc-300 bg-transparent px-4 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none lg:h-12 lg:border-zinc-400 lg:px-5 lg:py-0 lg:text-base lg:placeholder:text-zinc-500 dark:border-zinc-700 dark:text-zinc-50 lg:dark:border-zinc-500 lg:dark:placeholder:text-zinc-400"
+                      />
+                      <button
+                        type="submit"
+                        disabled={emailStatus === "sending"}
+                        className="shrink-0 rounded-full bg-[#007a55] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60 lg:h-12 lg:px-[26px] lg:py-0 lg:text-base"
+                      >
+                        {emailStatus === "sending" ? "Sending…" : "Send"}
+                      </button>
+                    </form>
+                    {emailStatus === "error" && (
+                      <p className="mt-2 text-xs text-red-600 dark:text-red-500">{emailError}</p>
+                    )}
+                  </>
                 )}
               </div>
 
-              <span className="mt-4 text-lg font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
-                ≈{formatCount(totalAnimals)}
-              </span>
-              <span className="text-sm text-zinc-500 dark:text-zinc-400">
-                Animals killed worldwide, same duration
-              </span>
-            </div>
-
-            <div className="flex w-full flex-col">
-              <div className="border-b-[1.5px] border-zinc-950 pb-2 text-xs font-bold uppercase tracking-wide text-zinc-950 dark:border-zinc-50 dark:text-zinc-50">
-                Summary
-              </div>
-              <div className="mt-4 grid w-full grid-cols-2 gap-x-4 gap-y-5">
-                {summaryItems.map((item) => (
-                  <div key={item.label}>
-                    <p className="text-xl font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
-                      {item.value}
-                    </p>
-                    <p className="mt-1 text-xs leading-snug text-zinc-500 dark:text-zinc-400">
-                      {item.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col">
-              <div className="border-b-[1.5px] border-zinc-950 pb-2 text-xs font-bold uppercase tracking-wide text-zinc-950 dark:border-zinc-50 dark:text-zinc-50">
-                More information
-              </div>
-
-              <div className="flex w-full flex-col [&>section:first-child]:border-t-0">
-                <CollapsibleSection title="Killed animals" defaultOpen={false}>
-                  <div className="flex w-full flex-col">
-                    <ul className="flex w-full flex-col">
-                      {breakdown.map(({ species, count }) => (
-                        <li
-                          key={species.id}
-                          className="flex items-center justify-between border-b border-zinc-200 py-2 text-sm dark:border-zinc-800"
-                        >
-                          <span className="text-zinc-700 dark:text-zinc-300">{species.label}</span>
-                          <span className="font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
-                            {formatCount(count)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <p className="mt-3 text-xs leading-relaxed text-zinc-400 dark:text-zinc-600">
-                      Estimated from global annual slaughter figures (FAOSTAT and
-                      fishcount.org.uk), spread evenly across this conversation&apos;s
-                      duration — not deaths caused by the conversation itself.
+              {/* On desktop the inner wrappers dissolve into one grid: QR, then
+                  title and link, then the button (under the link until xl). */}
+              <div className="flex w-full min-w-0 flex-col gap-8 lg:grid lg:grid-cols-[132px_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-0 xl:grid-cols-[132px_minmax(0,1fr)_auto]">
+                <div className="flex w-full flex-col lg:contents">
+                  <h2 className={`${SHARE_HEADING} lg:col-start-2 lg:row-start-1 lg:self-end`}>
+                    Give them the link
+                  </h2>
+                  <div className="mt-4 flex flex-col items-center gap-3 lg:contents">
+                    <div className="rounded-xl bg-white p-3 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:size-[132px] xl:row-span-2 lg:rounded-lg lg:p-2">
+                      <QRCodeSVG
+                        value={SITE_URL}
+                        size={140}
+                        title="QR code to www.activevegan.org"
+                        className="lg:size-full"
+                      />
+                    </div>
+                    <p className="text-center text-xs text-zinc-500 lg:col-start-2 lg:row-start-2 lg:mt-1 lg:text-left lg:text-[15px] lg:leading-[21px] dark:text-zinc-400">
+                      Let them scan it:{" "}
+                      <a
+                        href={SITE_URL}
+                        className="hover:underline lg:block lg:font-medium lg:text-zinc-950 lg:dark:text-zinc-50"
+                      >
+                        {SITE_URL.replace("https://", "")}
+                      </a>
                     </p>
                   </div>
-                </CollapsibleSection>
-
-                <CollapsibleSection title="The scale of numbers" defaultOpen={false}>
-                  <div className="flex w-full flex-col gap-3">
-                    <p className="text-xs text-zinc-500 italic dark:text-zinc-400">
-                      For scale, not a comparison of suffering — these are among
-                      history&apos;s deadliest events.
-                    </p>
-                    <ul className="flex w-full flex-col">
-                      {COMPARISON_EVENTS.map((event) => (
-                        <li
-                          key={event.id}
-                          className="border-b border-zinc-200 py-2.5 text-sm dark:border-zinc-800"
-                        >
-                          <span className="font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
-                            {formatMultiple(computeComparisonMultiple(totalAnimals, event))}×
-                          </span>{" "}
-                          <span className="text-zinc-700 dark:text-zinc-300">
-                            the death toll of {event.label} ({event.yearRange})
-                          </span>
-                          <div className="mt-0.5 text-xs text-zinc-400 dark:text-zinc-600">
-                            {event.source}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </CollapsibleSection>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col">
-              <div className="border-b-[1.5px] border-zinc-950 pb-2 text-xs font-bold uppercase tracking-wide text-zinc-950 dark:border-zinc-50 dark:text-zinc-50">
-                Send them this
-              </div>
-              {emailStatus === "sent" ? (
-                <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-                  Sent — check your inbox for the full breakdown and where to learn more.
-                </p>
-              ) : (
-                <>
-                  <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    Get their email and we&apos;ll send the full breakdown, plus where to
-                    learn more.
-                  </p>
-                  <form onSubmit={handleEmailSubmit} className="mt-3 flex w-full gap-2">
-                    <input
-                      type="email"
-                      required
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      placeholder="their@email.com"
-                      disabled={emailStatus === "sending"}
-                      className="w-full min-w-0 rounded-full border border-zinc-300 bg-transparent px-4 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none dark:border-zinc-700 dark:text-zinc-50"
-                    />
-                    <button
-                      type="submit"
-                      disabled={emailStatus === "sending"}
-                      className="shrink-0 rounded-full bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
-                    >
-                      {emailStatus === "sending" ? "Sending…" : "Send"}
-                    </button>
-                  </form>
-                  {emailStatus === "error" && (
-                    <p className="mt-2 text-xs text-red-600 dark:text-red-500">{emailError}</p>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="flex w-full flex-col">
-              <div className="border-b-[1.5px] border-zinc-950 pb-2 text-xs font-bold uppercase tracking-wide text-zinc-950 dark:border-zinc-50 dark:text-zinc-50">
-                Give them the link
-              </div>
-              <div className="mt-4 flex flex-col items-center gap-3">
-                <div className="rounded-xl bg-white p-3">
-                  <QRCodeSVG value={SITE_URL} size={140} />
                 </div>
-                <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
-                  Let them scan it — {SITE_URL.replace("https://", "")}
-                </p>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={handleReset}
-              className="w-full rounded-full bg-zinc-950 px-6 py-3 text-center text-base font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-            >
-              New conversation
-            </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="w-full rounded-full bg-zinc-950 px-6 py-3 text-center lg:col-start-2 lg:row-start-3 lg:mt-2.5 lg:justify-self-start xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:self-center text-base font-medium text-white transition-colors hover:bg-zinc-800 lg:h-12 lg:w-auto lg:border lg:border-zinc-400 lg:bg-transparent lg:px-[22px] lg:py-0 lg:text-[15px] lg:font-semibold lg:text-zinc-950 lg:hover:bg-zinc-100 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 lg:dark:border-zinc-500 lg:dark:bg-transparent lg:dark:text-zinc-50 lg:dark:hover:bg-zinc-900"
+                >
+                  New conversation
+                </button>
+              </div>
+            </section>
           </div>
         )}
       </main>

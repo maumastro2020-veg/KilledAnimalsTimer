@@ -35,16 +35,16 @@ export interface HeroAbbreviation {
 
 // Truncates (never rounds up) to the largest unit under 1000, e.g. 88,831,614
 // -> "88" + "M". A floor reads as "at least this many", which suits a headline
-// number sitting right above its own exact figure. Below 10 units, a bare
+// number sitting right above its own exact figure. From a billion up, a bare
 // integer loses too much (e.g. "1B" hides the gap between 1.0B and 1.9B), so
-// those keep one decimal instead: "1.8B".
+// those keep one decimal instead: "1.2B". K and M never show decimals.
 export function formatHeroAbbreviation(n: number): HeroAbbreviation {
   const safe = Math.max(0, n);
   for (const [magnitude, unit] of HERO_UNITS) {
     if (safe >= magnitude) {
       const scaled = safe / magnitude;
       const digits =
-        scaled < 10
+        magnitude >= 1e9
           ? (Math.floor(scaled * 10) / 10).toFixed(1)
           : String(Math.floor(scaled));
       return { digits, unit };

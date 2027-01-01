@@ -1,25 +1,23 @@
-"use client";
-
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export default function CollapsibleSection({
   title,
-  defaultOpen = false,
+  open,
+  onToggle,
   children,
 }: {
   title: string;
-  defaultOpen?: boolean;
+  open: boolean;
+  onToggle: () => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-
   return (
     <section className="w-full border-t border-zinc-200 dark:border-zinc-800">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 py-3.5 text-left text-xs font-bold uppercase tracking-wide text-zinc-950 dark:text-zinc-50"
+        className="flex w-full items-center justify-between gap-2 py-3.5 text-left text-xs font-bold uppercase tracking-wide text-zinc-950 lg:h-12 lg:py-0 lg:text-[13px] dark:text-zinc-50"
       >
         {title}
         <svg
@@ -37,7 +35,7 @@ export default function CollapsibleSection({
         </svg>
       </button>
 
-      {open && <div className="pb-4">{children}</div>}
+      {open && <div className="pb-4 lg:pb-3.5">{children}</div>}
     </section>
   );
 }
