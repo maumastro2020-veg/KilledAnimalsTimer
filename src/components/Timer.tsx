@@ -96,8 +96,8 @@ function useClock(active: boolean): number {
   return now;
 }
 
-// Matches Tailwind's `lg` breakpoint. Layout is all CSS; this only drives the
-// one-menu-at-a-time behavior of the results screen on desktop.
+// Matches Tailwind's `lg` breakpoint. Layout is all CSS; this only picks
+// between the two versions of the results screen's "More information" panel.
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function subscribeToDesktop(callback: () => void) {
@@ -146,6 +146,10 @@ const SECTION_HEADING =
 // The share strip at the bottom uses plain titles on desktop, no rule.
 const SHARE_HEADING = `${SECTION_HEADING} lg:border-b-0 lg:pb-0 lg:text-xl lg:leading-[26px] lg:normal-case lg:tracking-normal`;
 
+const DESKTOP_COLUMNS = "lg:grid lg:grid-cols-[1.2fr_1fr] lg:gap-x-[clamp(40px,5vw,80px)]";
+
+const DETAILS_HEADING = "mb-2.5 text-[15px] font-bold leading-5 text-zinc-950 dark:text-zinc-50";
+
 const ROUNDED_DISPLAY_FONT = "ui-rounded, 'SF Pro Rounded', 'Segoe UI', -apple-system, sans-serif";
 
 // "00:00" (5 chars) fits comfortably inside the ring; once hours kick in
@@ -167,15 +171,7 @@ export default function Timer() {
   }, [state]);
 
   const isDesktop = useIsDesktop();
-  // Ordered by when each was opened. Mobile can show several at once; desktop
-  // only ever shows the latest.
-  const [openSections, setOpenSections] = useState<string[]>([]);
-  const isSectionOpen = (id: string) =>
-    isDesktop ? openSections.at(-1) === id : openSections.includes(id);
-  const toggleSection = (id: string) => {
-    const others = isDesktop ? [] : openSections.filter((s) => s !== id);
-    setOpenSections(isSectionOpen(id) ? others : [...others, id]);
-  };
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const elapsedMs =
     state.status === "running" && state.startedAt !== null
@@ -190,7 +186,7 @@ export default function Timer() {
 
   const handleReset = useCallback(() => {
     saveState(IDLE_STATE);
-    setOpenSections([]);
+    setMoreOpen(false);
     setEmailInput("");
     setEmailStatus("idle");
     setEmailError(null);
@@ -260,6 +256,57 @@ export default function Timer() {
       : []),
   ];
 
+  const speciesDetails = (
+    <>
+      <ul className="flex w-full flex-col lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-6 lg:gap-x-5 xl:gap-x-8">
+        {breakdown.map(({ species, count }) => (
+          <li
+            key={species.id}
+            className="flex items-center justify-between border-b border-zinc-200 py-2 text-sm lg:pt-1 lg:pb-[5px] lg:text-[13px] lg:leading-5 lg:whitespace-nowrap xl:text-sm dark:border-zinc-800"
+          >
+            <span className="text-zinc-700 dark:text-zinc-300">{species.label}</span>
+            <span className="font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+              {formatCount(count)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-3 text-xs leading-relaxed text-zinc-400 lg:mt-2.5 lg:leading-4 lg:text-zinc-500 dark:text-zinc-600 lg:dark:text-zinc-400">
+        Estimated from global annual slaughter figures (FAOSTAT and
+        fishcount.org.uk), spread evenly across this conversation&apos;s
+        duration, not deaths caused by the conversation itself.
+      </p>
+    </>
+  );
+
+  const scaleDetails = (
+    <div className="flex w-full flex-col gap-3 lg:gap-3.5">
+      <p className="text-xs text-zinc-500 italic lg:text-[13px] lg:leading-[18px] dark:text-zinc-400">
+        For scale, not a comparison of suffering. These are among
+        history&apos;s deadliest events.
+      </p>
+      <ul className="flex w-full flex-col lg:grid lg:grid-cols-3 lg:gap-x-5">
+        {COMPARISON_EVENTS.map((event) => (
+          <li
+            key={event.id}
+            className="border-b border-zinc-200 py-2.5 text-sm lg:border-b-0 lg:py-0 dark:border-zinc-800"
+          >
+            <span className="font-bold tabular-nums text-zinc-950 lg:block lg:text-[22px] lg:leading-[26px] dark:text-zinc-50">
+              {formatMultiple(computeComparisonMultiple(totalAnimals, event))}×
+            </span>{" "}
+            <span className="text-zinc-700 lg:mt-0.5 lg:block lg:text-[13px] lg:leading-[18px] dark:text-zinc-300">
+              the death toll of {event.label} ({event.yearRange})
+            </span>
+            <div className="mt-0.5 text-xs text-zinc-400 lg:mt-1.5 lg:text-zinc-500 dark:text-zinc-600 lg:dark:text-zinc-400">
+              {event.source}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   const isStopped = state.status === "stopped";
 
   return (
@@ -270,7 +317,7 @@ export default function Timer() {
     >
       <main
         className={`flex w-full max-w-sm flex-1 flex-col ${
-          isStopped ? "lg:max-w-[1680px] lg:px-[clamp(20px,3.4vw,48px)] lg:pt-8" : ""
+          isStopped ? "lg:max-w-[1680px] lg:px-[clamp(20px,3.4vw,48px)]" : ""
         }`}
       >
         {state.status !== "stopped" && (
@@ -318,8 +365,11 @@ export default function Timer() {
         )}
 
         {isStopped && (
-          <div className="flex w-full flex-col items-start gap-8 text-left lg:flex-1 lg:items-stretch lg:gap-0">
-            <div className="flex w-full flex-col gap-8 lg:grid lg:flex-1 lg:grid-cols-[1.2fr_1fr] lg:gap-x-[clamp(40px,5vw,80px)] lg:pb-7">
+          <div className="flex w-full flex-col items-start gap-8 text-left lg:items-stretch lg:gap-0">
+            {/* Sized to what's left of the first screen after the nav, the closed
+                panel and the share strip (298px), instead of flexing, so opening
+                the panel never resizes the number. */}
+            <div className={`flex w-full flex-col gap-8 lg:min-h-[calc(100svh-298px)] lg:pt-8 lg:pb-7 ${DESKTOP_COLUMNS}`}>
               <section
                 aria-label="Result"
                 className="flex min-w-0 flex-col items-start gap-8 lg:justify-between lg:gap-7"
@@ -368,100 +418,83 @@ export default function Timer() {
                 </div>
               </section>
 
-              <div className="flex min-w-0 flex-col gap-8 lg:gap-7">
-                <section className="flex w-full flex-col">
-                  <h2 className={`${SECTION_HEADING} lg:text-[13px]`}>Summary</h2>
-                  <div className="mt-4 grid w-full grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3 lg:gap-x-5">
-                    {summaryItems.map((item) => (
-                      <div key={item.label}>
-                        <p
-                          className={`text-xl font-bold tabular-nums text-zinc-950 lg:leading-[1.2] lg:tracking-[-0.02em] dark:text-zinc-50 ${
-                            totalAnimals >= 1e9
-                              ? "lg:text-[clamp(17px,1.6vw,26px)]"
-                              : "lg:text-[clamp(20px,1.95vw,32px)]"
-                          }`}
-                        >
-                          {item.value}
-                        </p>
-                        <p className="mt-1 text-xs leading-snug text-zinc-500 lg:text-[13px] dark:text-zinc-400">
-                          {item.label}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* The reserved height fits either menu open, so toggling one
-                    never moves the rest of the page on desktop. Below xl the text
-                    wraps onto more lines and needs a little extra. */}
-                <section className="flex w-full flex-col lg:min-h-[392px] xl:min-h-[366px]">
-                  <h2 className={`${SECTION_HEADING} lg:text-[13px]`}>More information</h2>
-
-                  <div className="flex w-full flex-col [&>section:first-child]:border-t-0">
-                    <CollapsibleSection
-                      title="Killed animals"
-                      open={isSectionOpen("animals")}
-                      onToggle={() => toggleSection("animals")}
-                    >
-                      <ul className="flex w-full flex-col lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-6 lg:gap-x-5 xl:gap-x-8">
-                        {breakdown.map(({ species, count }) => (
-                          <li
-                            key={species.id}
-                            className="flex items-center justify-between border-b border-zinc-200 py-2 text-sm lg:pt-1 lg:pb-[5px] lg:text-[13px] lg:leading-5 lg:whitespace-nowrap xl:text-sm dark:border-zinc-800"
-                          >
-                            <span className="text-zinc-700 dark:text-zinc-300">{species.label}</span>
-                            <span className="font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
-                              {formatCount(count)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <p className="mt-3 text-xs leading-relaxed text-zinc-400 lg:mt-2.5 lg:leading-4 lg:text-zinc-500 dark:text-zinc-600 lg:dark:text-zinc-400">
-                        Estimated from global annual slaughter figures (FAOSTAT and
-                        fishcount.org.uk), spread evenly across this conversation&apos;s
-                        duration, not deaths caused by the conversation itself.
+              <section className="flex w-full min-w-0 flex-col lg:self-end">
+                <h2 className={`${SECTION_HEADING} lg:text-[13px]`}>Summary</h2>
+                <div className="mt-4 grid w-full grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3 lg:gap-x-5">
+                  {summaryItems.map((item) => (
+                    <div key={item.label}>
+                      <p
+                        className={`text-xl font-bold tabular-nums text-zinc-950 lg:leading-[1.2] lg:tracking-[-0.02em] dark:text-zinc-50 ${
+                          totalAnimals >= 1e9
+                            ? "lg:text-[clamp(17px,1.6vw,26px)]"
+                            : "lg:text-[clamp(20px,1.95vw,32px)]"
+                        }`}
+                      >
+                        {item.value}
                       </p>
-                    </CollapsibleSection>
-
-                    <CollapsibleSection
-                      title="The scale of numbers"
-                      open={isSectionOpen("scale")}
-                      onToggle={() => toggleSection("scale")}
-                    >
-                      <div className="flex w-full flex-col gap-3 lg:gap-3.5">
-                        <p className="text-xs text-zinc-500 italic lg:text-[13px] lg:leading-[18px] dark:text-zinc-400">
-                          For scale, not a comparison of suffering. These are among
-                          history&apos;s deadliest events.
-                        </p>
-                        <ul className="flex w-full flex-col lg:grid lg:grid-cols-3 lg:gap-x-5">
-                          {COMPARISON_EVENTS.map((event) => (
-                            <li
-                              key={event.id}
-                              className="border-b border-zinc-200 py-2.5 text-sm lg:border-b-0 lg:py-0 dark:border-zinc-800"
-                            >
-                              <span className="font-bold tabular-nums text-zinc-950 lg:block lg:text-[22px] lg:leading-[26px] dark:text-zinc-50">
-                                {formatMultiple(computeComparisonMultiple(totalAnimals, event))}×
-                              </span>{" "}
-                              <span className="text-zinc-700 lg:mt-0.5 lg:block lg:text-[13px] lg:leading-[18px] dark:text-zinc-300">
-                                the death toll of {event.label} ({event.yearRange})
-                              </span>
-                              <div className="mt-0.5 text-xs text-zinc-400 lg:mt-1.5 lg:text-zinc-500 dark:text-zinc-600 lg:dark:text-zinc-400">
-                                {event.source}
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </CollapsibleSection>
-                  </div>
-                </section>
-              </div>
+                      <p className="mt-1 text-xs leading-snug text-zinc-500 lg:text-[13px] dark:text-zinc-400">
+                        {item.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
+
+            {/* Mobile keeps two separate menus. Desktop opens both at once, side
+                by side, from a single full-width toggle. */}
+            {isDesktop ? (
+              <section className="w-full border-t-[1.5px] border-zinc-950 dark:border-zinc-50">
+                <h2>
+                  <button
+                    type="button"
+                    onClick={() => setMoreOpen((v) => !v)}
+                    aria-expanded={moreOpen}
+                    className="flex h-[60px] w-full items-center justify-between text-left text-[13px] font-bold uppercase tracking-wide text-zinc-950 dark:text-zinc-50"
+                  >
+                    More information
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform dark:text-zinc-400 ${
+                        moreOpen ? "rotate-180" : ""
+                      }`}
+                    >
+                      <path d="M5 7.5L10 12.5L15 7.5" />
+                    </svg>
+                  </button>
+                </h2>
+                {moreOpen && (
+                  <div className={`${DESKTOP_COLUMNS} pt-1 pb-7`}>
+                    <div className="min-w-0">
+                      <h3 className={DETAILS_HEADING}>Killed animals</h3>
+                      {speciesDetails}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className={DETAILS_HEADING}>The scale of numbers</h3>
+                      {scaleDetails}
+                    </div>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="flex w-full flex-col">
+                <h2 className={SECTION_HEADING}>More information</h2>
+                <div className="flex w-full flex-col [&>section:first-child]:border-t-0">
+                  <CollapsibleSection title="Killed animals">{speciesDetails}</CollapsibleSection>
+                  <CollapsibleSection title="The scale of numbers">{scaleDetails}</CollapsibleSection>
+                </div>
+              </section>
+            )}
 
             <section
               aria-label="Share"
-              className="flex w-full flex-col gap-8 lg:grid lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-x-[clamp(40px,5vw,80px)] lg:border-t-[1.5px] lg:border-zinc-950 lg:py-[22px] lg:dark:border-zinc-50"
+              className={`flex w-full flex-col gap-8 lg:items-center lg:border-t-[1.5px] lg:border-zinc-950 lg:py-[22px] lg:dark:border-zinc-50 ${DESKTOP_COLUMNS}`}
             >
               <div className="flex w-full min-w-0 flex-col">
                 <h2 className={SHARE_HEADING}>Send them this</h2>
